@@ -1,0 +1,4 @@
+node_modules\n.env\n
+.env
+.env.*
+!.env.example
