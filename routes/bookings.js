@@ -10,7 +10,13 @@ const NEXT = { requested: ["accepted", "rejected"], accepted: ["in-progress"], "
 
 // Customer: send a repair request
 r.post("/", verifyToken, verifyCustomer, async (req, res) => {
-  const { serviceId, customerPhone, address, preferredDate, problemDescription } = req.body;
+  const {
+  serviceId,
+  customerPhone,
+  address,
+  preferredDate,
+  problemDescription,
+} = req.body || {};
   if (!ObjectId.isValid(serviceId)) return res.status(400).json({ message: "Invalid service" });
   if (!customerPhone || String(customerPhone).trim().length < 6) return res.status(400).json({ message: "A valid phone number is required" });
   if (!address || String(address).trim().length < 5) return res.status(400).json({ message: "Address is required" });
@@ -81,7 +87,12 @@ r.patch("/:id/status", verifyToken, verifyTechnician, async (req, res) => {
   const set = { status };
   if (status === "completed") {
     const amount = Number(finalAmount);
-    if (!(amount > 0)) return res.status(400).json({ message: "Final amount must be a number greater than 0" });
+
+if (!Number.isFinite(amount) || amount <= 0) {
+  return res.status(400).json({
+    message: "Final amount must be a valid number greater than 0",
+  });
+}
     set.finalAmount = amount;
   }
   // filter by the old status too, so two quick clicks cannot skip a step
