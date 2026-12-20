@@ -9,30 +9,38 @@ const MODES = ["Home Visit", "Shop Drop-off"];
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const str = (v) => (typeof v === "string" ? v.trim() : "");
 
-function parseService(b) {
+
+function parseService(b = {}) {
+  const body = b && typeof b === "object" ? b : {};
+
   const data = {
-    title: str(b.title),
-    category: b.category,
-    description: str(b.description),
-    image: str(b.image),
-    basePrice: Number(b.basePrice),
-    estimatedDuration: str(b.estimatedDuration),
-    serviceMode: b.serviceMode,
-    serviceArea: str(b.serviceArea),
+    title: str(body.title),
+    category: str(body.category),
+    description: str(body.description),
+    image: str(body.image),
+    basePrice: Number(body.basePrice),
+    estimatedDuration: str(body.estimatedDuration),
+    serviceMode: str(body.serviceMode),
+    serviceArea: str(body.serviceArea),
   };
+
   let error = null;
+
   if (data.title.length < 3) error = "Title is required (min 3 characters)";
   else if (!CATEGORIES.includes(data.category)) error = "Invalid category";
   else if (data.description.length < 10) error = "Description is too short (min 10 characters)";
   else if (!data.image) error = "Service image is required";
-  else if (!(data.basePrice > 0)) error = "Base price must be a positive number";
+  else if (!Number.isFinite(data.basePrice) || data.basePrice <= 0)
+    error = "Base price must be a positive number";
   else if (!data.estimatedDuration) error = "Estimated duration is required";
   else if (!MODES.includes(data.serviceMode)) error = "Invalid service mode";
   else if (!data.serviceArea) error = "Service area is required";
+
   return { data, error };
 }
 
-// PUBLIC: server-side search / filter / sort / pagination
+
+
 r.get("/", async (req, res) => {
   const { search = "", category = "", mode = "", sort = "newest" } = req.query;
   const page = Math.max(1, parseInt(req.query.page) || 1);
@@ -93,13 +101,38 @@ r.patch("/:id", verifyToken, verifyTechnician, async (req, res) => {
   x.matchedCount ? res.json({ message: "Updated, waiting for admin approval" }) : res.status(404).json({ message: "Service not found" });
 });
 
+
 r.patch("/:id/availability", verifyToken, verifyTechnician, async (req, res) => {
-  if (!ObjectId.isValid(req.params.id)) return res.status(404).json({ message: "Service not found" });
+  if (!ObjectId.isValid(req.params.id)) {
+    return res.status(404).json({ message: "Service not found" });
+  }
+
+  if (typeof req.body?.isAvailable !== "boolean") {
+    return res.status(400).json({
+      message: "isAvailable must be true or false",
+    });
+  }
+
   const x = await getDB()
     .collection("services")
-    .updateOne({ _id: new ObjectId(req.params.id), technicianEmail: req.user.email }, { $set: { isAvailable: !!req.body.isAvailable } });
-  x.matchedCount ? res.json({ message: "Availability updated" }) : res.status(404).json({ message: "Service not found" });
+    .updateOne(
+      {
+        _id: new ObjectId(req.params.id),
+        technicianEmail: req.user.email,
+      },
+      {
+        $set: {
+          isAvailable: req.body.isAvailable,
+          updatedAt: new Date(),
+        },
+      }
+    );
+
+  return x.matchedCount
+    ? res.json({ message: "Availability updated" })
+    : res.status(404).json({ message: "Service not found" });
 });
+
 
 r.delete("/:id", verifyToken, verifyTechnician, async (req, res) => {
   if (!ObjectId.isValid(req.params.id)) return res.status(404).json({ message: "Service not found" });
