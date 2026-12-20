@@ -5,7 +5,13 @@ import { getDB } from "../config/db.js";
 import { verifyToken, verifyCustomer } from "../middleware/auth.js";
 
 const r = Router();
-const stripe = () => new Stripe(process.env.STRIPE_SECRET_KEY);
+const stripe = () => {
+  if (!process.env.STRIPE_SECRET_KEY) {
+    throw new Error("STRIPE_SECRET_KEY is missing from environment variables");
+  }
+
+  return new Stripe(process.env.STRIPE_SECRET_KEY);
+};
 const clientUrl = () => (process.env.CLIENT_URL || "http://localhost:3000").split(",")[0].trim();
 
 // Idempotent: unique indexes on payments guarantee a payment is saved only once,
@@ -45,12 +51,17 @@ async function savePayment(session) {
 
 // Payment gate: only completed + unpaid + owned by the logged-in customer
 r.post("/create-checkout-session", verifyToken, verifyCustomer, async (req, res) => {
-  const { bookingId } = req.body;
+  const { bookingId } = req.body || {};
   if (!ObjectId.isValid(bookingId)) return res.status(400).json({ message: "Invalid booking" });
   const b = await getDB().collection("bookings").findOne({ _id: new ObjectId(bookingId), customerEmail: req.user.email });
   if (!b) return res.status(404).json({ message: "Booking not found" });
   if (b.status !== "completed" || b.paymentStatus !== "unpaid")
     return res.status(409).json({ message: "Only completed and unpaid jobs can be paid" });
+  if (!Number.isFinite(b.finalAmount) || b.finalAmount <= 0) {
+  return res.status(400).json({
+    message: "Invalid payment amount",
+  });
+}
   const session = await stripe().checkout.sessions.create({
     mode: "payment",
     customer_email: req.user.email,
