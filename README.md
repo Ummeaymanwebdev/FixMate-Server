@@ -26,6 +26,10 @@ FixMate Server is the backend REST API for the FixMate home appliance and device
 - ImgBB
 - dotenv
 
+## Live link: https://fix-mate-client-one.vercel.app
+
+## Server https://fixmate-server-yxi5.onrender.com
+ 
 ## Installation
 
 Clone the repository:
