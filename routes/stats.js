@@ -39,6 +39,9 @@ r.get("/overview", verifyToken, async (req, res) => {
       statusCounts,
     });
   }
+    if (role !== "admin") {
+    return res.status(403).json({ message: "Access denied" });
+  }
   const categories = await db.collection("services").aggregate([{ $group: { _id: "$category", count: { $sum: 1 } } }]).toArray();
   res.json({
     role,
