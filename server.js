@@ -11,6 +11,7 @@ import uploads from "./routes/uploads.js";
 import stats from "./routes/stats.js";
 
 const app = express();
+// FixMate API application configuration
 const allowed = (process.env.CLIENT_URL || "http://localhost:3000").split(",").map((s) => s.trim());
 
 app.use(
